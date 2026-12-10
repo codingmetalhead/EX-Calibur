@@ -1,0 +1,27 @@
+# Rust
+target/
+*.pdb
+
+# Salida del build / instalador
+dist/
+
+# mpv (binarios descargados, se pueden regenerar)
+mpv_dir/
+mpv.exe
+*.dll
+
+# Instalador generado por Inno Setup
+Output/
+*.exe
+
+# Editor / sistema
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+build.ps1
+installer.iss
+
+# Secretos locales
+.env
