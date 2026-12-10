@@ -1,6 +1,6 @@
 ![Animated Wallpaper](sources/excalibur.png)
 
-# Animated Wallpaper
+# EX-Calibur
 
 <p align="center">
   <b>English</b> · <a href="README.es.md">Español</a> · <a href="README.pt.md">Português</a>
