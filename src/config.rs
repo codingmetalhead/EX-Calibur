@@ -5,7 +5,13 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 pub fn dir() -> PathBuf {
-    PathBuf::from(std::env::var("APPDATA").unwrap_or_default()).join("AnimatedWallpaper")
+    let base = PathBuf::from(std::env::var("APPDATA").unwrap_or_default());
+    let new = base.join("EX-Calibur");
+    let old = base.join("AnimatedWallpaper");
+    if !new.exists() && old.exists() {
+        let _ = fs::rename(&old, &new);
+    }
+    new
 }
 
 fn config_path() -> PathBuf {
