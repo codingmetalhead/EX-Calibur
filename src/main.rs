@@ -1,22 +1,55 @@
 #![windows_subsystem = "windows"]
 
 mod config;
+mod mediactl;
 mod reg;
+mod theme;
+mod ui;
+mod widgets;
+mod taskbar;
+mod apps_panel;
+mod group_list;
+mod launcher;
 mod win;
+mod tray;
+mod trashcan;
+mod settings;
+mod wallpaper;
+mod monitors;
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
+use std::os::windows::io::AsRawHandle;
+use windows::core::Owned;
+use windows::Win32::Foundation::{
+    GetLastError, SetLastError, ERROR_ALREADY_EXISTS, ERROR_SUCCESS, HANDLE,
+};
+use windows::Win32::System::JobObjects::*;
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
     match args.first().map(|s| s.as_str()) {
+        // Estos comandos hablan con la instancia en ejecucion: no toman el mutex.
         Some("--stop") => stop(),
         Some("--register") => register(),
         Some("--unregister") => reg::unregister(),
+        Some("--add-widget") => {
+            if let Some(kind) = args.get(1) {
+                widgets::request_add(kind);
+            }
+        }
+        // Reproducir un video nuevo: set() detiene la instancia anterior y
+        // luego toma el mutex.
         Some(path) if !path.starts_with("--") => set(Path::new(path)),
+        // Arranque normal: solo una instancia.
         _ => {
+            let Some(_instance) = (unsafe { single_instance(Duration::ZERO) }) else {
+                return;
+            };
+            reg::fix_old_widget_menu();
             if let Some(p) = config::read() {
                 if p.exists() {
                     play(&p);
@@ -26,8 +59,31 @@ fn main() {
     }
 }
 
-fn mpv_path() -> PathBuf {
-    std::env::current_exe()
+/// Crea el mutex global; None si ya hay otra instancia corriendo.
+/// `wait`: tiempo maximo reintentando (por si la instancia anterior se esta cerrando).
+unsafe fn single_instance(wait: Duration) -> Option<HANDLE> {
+    use windows::Win32::System::Threading::CreateMutexW;
+    let name = windows::core::w!("EX-Calibur-SingleInstance");
+    let t = Instant::now();
+    loop {
+        let _ = SetLastError(ERROR_SUCCESS);
+        match CreateMutexW(None, true, name) {
+            Ok(h) => {
+                if GetLastError() != ERROR_ALREADY_EXISTS {
+                    return Some(h);
+                }
+                let _ = windows::Win32::Foundation::CloseHandle(h);
+            }
+            Err(_) => return Some(HANDLE::default()),
+        }
+        if t.elapsed() >= wait {
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn mpv_path() -> PathBuf {    std::env::current_exe()
         .ok()
         .and_then(|e| e.parent().map(|p| p.join("mpv.exe")))
         .unwrap_or_else(|| PathBuf::from("mpv.exe"))
@@ -65,8 +121,32 @@ fn set(path: &Path) {
     if unsafe { win::our_window().is_some() } {
         stop();
     }
+    // la instancia anterior puede tardar un instante en soltar el mutex
+    let Some(_instance) = (unsafe { single_instance(Duration::from_secs(3)) }) else {
+        config::log("no pude tomar la instancia unica");
+        return;
+    };
+    reg::fix_old_widget_menu();
     config::write(path);
     play(path);
+}
+
+/// Mete el proceso hijo en un Job que Windows destruye al cerrarse el ultimo
+/// handle, es decir, cuando este proceso termina. Solo mpv: los programas que se
+/// abren desde las carpetas no deben cerrarse con la app.
+unsafe fn kill_with_us(child: &Child) -> Option<Owned<HANDLE>> {
+    let job = Owned::new(CreateJobObjectW(None, None).ok()?);
+    let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+    info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    SetInformationJobObject(
+        *job,
+        JobObjectExtendedLimitInformation,
+        &info as *const _ as *const _,
+        std::mem::size_of_val(&info) as u32,
+    )
+    .ok()?;
+    AssignProcessToJobObject(*job, HANDLE(child.as_raw_handle() as _)).ok()?;
+    Some(job)
 }
 
 /// Mismos flags que la version Python que funcionaba.
@@ -103,6 +183,7 @@ const MPV_FLAGS: &[&str] = &[
     "--hwdec=auto-safe",
     "--vd-lavc-threads=2",
     "--no-border",
+    "--input-ipc-server=\\\\.\\pipe\\excalibur-mpv", // ajustes en vivo (velocidad, brillo, carrusel)
 ];
 
 fn play(path: &Path) {
@@ -128,40 +209,53 @@ fn play(path: &Path) {
         }
     };
 
+    // Sin mpv.exe la app debe seguir viva (widgets y barra); solo se queda sin video.
     let mpv = mpv_path();
-    if !mpv.exists() {
-        config::log(&format!("falta mpv.exe en {}", mpv.display()));
-        return;
-    }
-
     let wid = parent.0 as usize;
-    config::log(&format!(
-        "reproduciendo {} (wid=0x{wid:X})",
-        path.display()
-    ));
+    let mut child: Option<Child> = None;
+    let mut _job: Option<Owned<HANDLE>> = None;
+    if !mpv.exists() {
+        config::log(&format!(
+            "falta mpv.exe en {} (sigo sin video)",
+            mpv.display()
+        ));
+    } else {
+        config::log(&format!(
+            "reproduciendo {} (wid=0x{wid:X})",
+            path.display()
+        ));
 
-    let mut cmd = Command::new(&mpv);
-    cmd.arg(path).arg(format!("--wid={wid}"));
-    cmd.args(MPV_FLAGS);
-    cmd.arg(format!(
-        "--log-file={}",
-        config::dir().join("mpv.log").display()
-    ));
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        // CREATE_NO_WINDOW | DETACHED_PROCESS | BELOW_NORMAL_PRIORITY_CLASS
-        cmd.creation_flags(0x0800_0000 | 0x0000_0008 | 0x0000_4000);
-    }
-
-    let mut child: Child = match cmd.spawn() {
-        Ok(c) => c,
-        Err(e) => {
-            config::log(&format!("no pude lanzar mpv: {e}"));
-            return;
+        let mut cmd = Command::new(&mpv);
+        cmd.arg(path).arg(format!("--wid={wid}"));
+        cmd.args(MPV_FLAGS);
+        cmd.arg(format!(
+            "--log-file={}",
+            config::dir().join("mpv.log").display()
+        ));
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            // CREATE_NO_WINDOW | DETACHED_PROCESS | BELOW_NORMAL_PRIORITY_CLASS
+            cmd.creation_flags(0x0800_0000 | 0x0000_0008 | 0x0000_4000);
         }
-    };
-    config::log("mpv lanzado");
+
+        match cmd.spawn() {
+            Ok(c) => {
+                // si este proceso muere (incluso desde el Administrador de tareas), mpv tambien
+                _job = unsafe { kill_with_us(&c) };
+                config::log("mpv lanzado");
+                child = Some(c);
+            }
+            Err(e) => config::log(&format!("no pude lanzar mpv: {e}")),
+        }
+    }
+    wallpaper::start(); // aplica velocidad / brillo y arranca el carrusel
+    theme::init(); // antes de los widgets: se dibujan ya con tus colores
+    widgets::init(); // restaura las carpetas guardadas
+    unsafe { tray::init(control) };
+    unsafe { launcher::init(control) }; // atajo global del lanzador
+    theme::apply_general(); // papelera / hover segun el tema
+    unsafe { taskbar::apply() };
 
     // Supervisor: mantiene viva la ventana de control y cierra mpv al salir.
     unsafe {
@@ -172,7 +266,12 @@ fn play(path: &Path) {
             }
         }
     }
-    let _ = child.kill();
-    let _ = child.wait();
-    config::log("mpv cerrado");
+    widgets::shutdown(); // restaura los originales antes de cerrar
+    unsafe { taskbar::restore() }; // devuelve la barra de tareas nativa
+    trashcan::restore(); // <-- devuelve el estado original
+    if let Some(mut c) = child {
+        let _ = c.kill();
+        let _ = c.wait();
+        config::log("mpv cerrado");
+    }
 }
