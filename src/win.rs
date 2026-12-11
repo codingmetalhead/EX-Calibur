@@ -10,8 +10,8 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-pub const CLASS_NAME: &str = "AnimatedWallpaperCanvas";
-pub const CONTROL_CLASS: &str = "AnimatedWallpaperPlayer";
+pub const CLASS_NAME: &str = "ExCaliburCanvas";
+pub const CONTROL_CLASS: &str = "ExCaliburPlayer";
 
 pub fn wide(s: &str) -> Vec<u16> {
     OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
@@ -174,6 +174,14 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             let _ = EndPaint(hwnd, &ps);
             LRESULT(0)
         }
+        WM_COPYDATA => {
+            crate::widgets::on_copydata(lp);
+            LRESULT(1)
+        }
+        WM_HOTKEY => {
+            crate::launcher::on_hotkey(wp.0 as i32);
+            LRESULT(0)
+        }
         WM_DESTROY => {
             PostQuitMessage(0);
             LRESULT(0)
@@ -181,7 +189,6 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         _ => DefWindowProcW(hwnd, msg, wp, lp),
     }
 }
-
 /// DIB section reutilizable: se escribe el frame (BGRA, top-down) y se hace BitBlt.
 pub struct Canvas {
     mem_dc: HDC,
@@ -310,6 +317,43 @@ pub unsafe fn pump() -> bool {
 
 pub fn screen_size() -> (i32, i32) {
     unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) }
+}
+
+/// Borde en el que esta la taskbar de Windows ("left"/"top"/"right"/"bottom").
+pub unsafe fn native_edge() -> Option<&'static str> {
+    let cls = wide("Shell_TrayWnd");
+    let h = FindWindowW(PCWSTR(cls.as_ptr()), PCWSTR::null()).ok()?;
+    if h.0.is_null() {
+        return None;
+    }
+    let mut r = RECT::default();
+    GetWindowRect(h, &mut r).ok()?;
+    let (sw, sh) = screen_size();
+    if r.right - r.left <= 0 || r.bottom - r.top <= 0 {
+        return None;
+    }
+    if r.right - r.left >= r.bottom - r.top {
+        Some(if (r.top + r.bottom) / 2 < sh / 2 {
+            "top"
+        } else {
+            "bottom"
+        })
+    } else {
+        Some(if (r.left + r.right) / 2 < sw / 2 {
+            "left"
+        } else {
+            "right"
+        })
+    }
+}
+
+/// Si la taskbar de Windows esta visible ahora mismo.
+pub unsafe fn native_visible() -> bool {
+    let cls = wide("Shell_TrayWnd");
+    match FindWindowW(PCWSTR(cls.as_ptr()), PCWSTR::null()) {
+        Ok(h) if !h.0.is_null() => IsWindowVisible(h).as_bool(),
+        _ => false,
+    }
 }
 
 pub unsafe fn window_dc(hwnd: HWND) -> HDC {
