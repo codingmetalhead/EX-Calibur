@@ -1,89 +1,99 @@
-![EX-Calibur](sources/excalibur.png)
+﻿![EX-Calibur](sources/excalibur.png)
 
 <p align="center">
   <a href="README.md">English</a> · <b>Español</b> · <a href="README.pt.md">Português</a>
 </p>
 
-Wallpaper animado para Windows con **MP4, WebM y GIF**, escrito en **Rust**. Sin Electron, sin
-WebView, sin reproductores externos: usa **Media Foundation** (los códecs que ya trae Windows) y
-dibuja la animación en el `WorkerW`, es decir, *detrás de los iconos del escritorio*.
+**EX-Calibur** es un compañero de escritorio ligero para Windows, escrito en **Rust**: un fondo
+animado, una barra de tareas personalizable y un lanzador rápido en una sola app pequeña. Sin
+Electron, sin WebView, sin reproductores externos. Usa solo APIs nativas de Windows (Media
+Foundation para el video y Win32 puro para la interfaz).
 
-- **Instalador de ~1 MB** y un único `.exe` de ~275 KB.
-- **RAM baja**: 20 MB con GIF, ~49 MB con video 720p, ~70 MB con 1080p (la versión anterior en
-  Python + mpv usaba 150–170 MB).
-- **Una sola entrada** en el menú contextual (Shift + clic derecho) para `.mp4`, `.webm` y `.gif`.
-- Icono propio y reemplazable.
-- Arranque con Windows opcional: el wallpaper se restaura al iniciar.
+- **Diminuto**: instalador de ~1 MB y un solo `.exe`.
+- **Poca RAM**: 20 MB con un GIF de fondo, ~49 MB con video 720p.
+- **Sin permisos de administrador**.
+- **Vive en la bandeja del sistema** y puede iniciar con Windows.
 
-## Instalar
+## Funciones
 
-1. Descarga `AnimatedWallpaper-Setup-x.y.z.exe` desde [Releases](../../releases).
-2. Ejecútalo (no requiere permisos de administrador, instala en `%LOCALAPPDATA%\Programs\AnimatedWallpaper`).
-3. Shift + clic derecho sobre un video o GIF → **Poner como wallpaper animado**.
+### Fondo animado
 
-Para quitarlo, ejecuta `AnimatedWallpaper.exe --stop` (detiene la animación y olvida el wallpaper).
+Usa un **MP4, WebM o GIF** como fondo de pantalla. La animación se dibuja *detrás de los iconos
+del escritorio*, así que el escritorio sigue funcionando como siempre.
+
+- Shift + clic derecho sobre un video o GIF → **Establecer como fondo animado**.
+- El fondo se restaura automáticamente al iniciar Windows.
+- Los videos de más de 1440p usan decodificación por hardware para mantener la fluidez.
+
+### Barra de tareas
+
+Una barra limpia y moderna para moverte entre ventanas.
+
+- Botones de inicio/menú y los iconos de tus **ventanas abiertas**, con la ventana activa
+  resaltada.
+- **Botón Apps**: abre una cuadrícula con todas las ventanas abiertas, justo junto al botón. Haz
+  clic en una para ir a ella.
+- **Botón de procesos (⌄)**: abre la lista de procesos para cerrar apps trabadas o que ya no
+  necesitas.
+- **Reloj** justo al lado, siempre visible.
+- Totalmente **personalizable**: colores, tamaños, espaciado, esquinas redondeadas y posición de
+  la barra, ya sea pegada a un borde de la pantalla o flotante.
+
+### Lanzador
+
+Un cuadro de búsqueda para abrir cualquier cosa rápidamente.
+
+- Escribe para encontrar y abrir tus apps instaladas.
+- Cambia a la **vista de procesos** para ver qué se está ejecutando y cerrarlo con un clic o con
+  la tecla `Supr`.
+- Se cierra solo al hacer clic fuera o al presionar `Esc`.
+
+### Bandeja del sistema
+
+EX-Calibur vive en la bandeja. Haz clic derecho en el icono para abrir la **Configuración** o
+**Salir** de la app por completo.
+
+## Instalación
+
+1. Descarga `EX-Calibur-Setup-x.y.z.exe` desde [Releases](../../releases).
+2. Ejecútalo. Se instala en `%LOCALAPPDATA%\Programs\EX-Calibur` y no requiere permisos de
+   administrador.
+3. Abre EX-Calibur y usa el icono de la bandeja para entrar a la **Configuración**.
+
+Para quitarlo, ejecuta `EX-Calibur.exe --stop` (detiene la animación y olvida el fondo) y luego
+desinstálalo desde Windows.
 
 ## Uso
 
 ```
-AnimatedWallpaper.exe "C:\ruta\video.mp4"   # aplica ese wallpaper
-AnimatedWallpaper.exe                       # restaura el último wallpaper guardado
-AnimatedWallpaper.exe --stop                # detiene y olvida el wallpaper
-AnimatedWallpaper.exe --register            # vuelve a registrar el menú contextual
-AnimatedWallpaper.exe --unregister          # elimina menú y arranque automático
+EX-Calibur.exe "C:\ruta\video.mp4"   # aplica ese fondo
+EX-Calibur.exe                       # inicia la app / restaura el último fondo
+EX-Calibur.exe --stop                # detiene y olvida el fondo
+EX-Calibur.exe --register            # vuelve a registrar la entrada del menú contextual
+EX-Calibur.exe --unregister          # quita la entrada del menú y el inicio automático
 ```
 
-Configuración y log: `%APPDATA%\AnimatedWallpaper\config.json` y `log.txt`.
+Configuración y registro: `%APPDATA%\EX-Calibur\config.json` y `log.txt`.
 
-## Cambiar el icono
+## Personalización
 
-Reemplaza `assets\icon.ico` (o regenera el `.ico` desde tu logo con `tools\build-icon.ps1`) y
-reinstala, o ejecuta `AnimatedWallpaper.exe --register`. El menú contextual apunta directamente a
-ese archivo, así que no hay que recompilar.
+- **Tema y barra**: desde **Configuración** en el menú de la bandeja.
+- **Icono**: reemplaza `assets\icon.ico` y ejecuta `EX-Calibur.exe --register`. El menú
+  contextual apunta directamente a ese archivo, así que no hace falta recompilar.
 
-## Consumo de memoria
+## Rendimiento
 
-Medido con el ejecutable instalado en pantalla 1080p:
+Uso de memoria del fondo animado, medido en una pantalla 1080p:
 
 | Contenido | RAM (Working Set) | FPS |
 | --- | --- | --- |
-| GIF | 20,6 MB | 15 |
-| MP4 720p | 48,8 MB | 27 |
+| GIF | 20.6 MB | 15 |
+| MP4 720p | 48.8 MB | 27 |
 | MP4 1080p | 70 MB | 24 |
 | WebM 1080p | 59 MB | 25 |
 | MP4 4K60 | ~253 MB | 27 |
 
-Los videos de más de 1440p usan automáticamente decodificación por hardware (escala en GPU y
-mantiene los fps, a costa de más RAM). Para equipos con muy poca memoria conviene usar contenido
-de 720p o GIF.
-
-## Compilar
-
-Requisitos:
-
-- [Rust](https://rustup.rs/) (toolchain MSVC)
-- [Inno Setup 6/7](https://jrsoftware.org/isinfo.php) (solo para el instalador)
-
-```powershell
-.\build.ps1
-```
-
-Genera `target\release\AnimatedWallpaper.exe` y `dist\AnimatedWallpaper-Setup-<version>.exe`.
-
-## Estructura
-
-```
-src\main.rs    CLI, bucle de reproducción y ritmo de frames
-src\win.rs     WorkerW, ventana hija y lienzo GDI (DIB/BitBlt)
-src\media.rs   decodificadores (Media Foundation + GIF) y conversión NV12 -> BGRA
-src\config.rs  config.json y log en %APPDATA%
-src\reg.rs     menú contextual único y arranque con Windows
-assets\         icon.ico
-installer.iss   script de Inno Setup
-build.ps1       compila exe + instalador
-tools\          build-icon.ps1 (regenera el .ico desde el logo)
-sources\        logos originales
-```
+Para equipos con muy poca memoria se recomienda contenido en 720p o GIF.
 
 ## Licencia
 
