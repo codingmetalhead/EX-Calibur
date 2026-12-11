@@ -48,6 +48,26 @@ Un cuadro de búsqueda para abrir cualquier cosa rápidamente.
   la tecla `Supr`.
 - Se cierra solo al hacer clic fuera o al presionar `Esc`.
 
+### Widgets de escritorio
+
+Pequeños widgets de vidrio que viven en tu escritorio. Haz clic en el cuadrado **+** para elegir
+un tipo:
+
+- **Carpetas**: reúne archivos y accesos directos en un widget de carpeta (arrástralos
+  adentro). Mientras estén dentro desaparecen del escritorio, y vuelven al quitarlos de la
+  carpeta o al cerrar EX-Calibur.
+- **Ajustes de wallpaper**: miniaturas de tus fondos, añade o quita, elige el actual y ajusta
+  velocidad, opacidad y transición con sliders.
+- **Multimedia**: anterior / reproducir-pausar / siguiente, barra de progreso y volumen de lo que
+  esté sonando.
+- **Reloj**.
+- **Rendimiento**: barras de CPU, RAM y GPU; despliégalo para ver una gráfica de historial y los
+  procesos que más consumen.
+
+Muévelos donde quieras, cambia el tamaño de las carpetas desde las esquinas, o suéltalos cerca de
+un borde de la pantalla para **acoplarlos** en una barra de vidrio que agranda el widget bajo el
+cursor. Las posiciones se guardan y se restauran al iniciar.
+
 ### Bandeja del sistema
 
 EX-Calibur vive en la bandeja. Haz clic derecho en el icono para abrir la **Configuración** o
@@ -60,8 +80,15 @@ EX-Calibur vive en la bandeja. Haz clic derecho en el icono para abrir la **Conf
    administrador.
 3. Abre EX-Calibur y usa el icono de la bandeja para entrar a la **Configuración**.
 
-Para quitarlo, ejecuta `EX-Calibur.exe --stop` (detiene la animación y olvida el fondo) y luego
-desinstálalo desde Windows.
+## Cerrar y desinstalar
+
+- **Cerrarla por completo**: abre los iconos ocultos de la barra de Windows (el botón **˄** junto
+  al reloj), haz clic derecho en el icono de EX-Calibur y elige **Salir**. Cierra toda la app y
+  devuelve al escritorio los iconos que estaban ocultos dentro de las carpetas.
+- **Desinstalar**: **Configuración de Windows → Aplicaciones → Aplicaciones instaladas →
+  EX-Calibur → Desinstalar**. También quita la entrada del menú contextual y el inicio
+  automático.
+- Opcional: ejecuta antes `EX-Calibur.exe --stop` para detener la animación y olvidar el fondo.
 
 ## Uso
 

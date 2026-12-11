@@ -47,6 +47,26 @@ Uma caixa de busca para abrir qualquer coisa rapidamente.
   clique ou com a tecla `Del`.
 - Fecha sozinho ao clicar fora ou pressionar `Esc`.
 
+### Widgets de área de trabalho
+
+Pequenos widgets de vidro que ficam na sua área de trabalho. Clique no quadrado **+** para
+escolher um tipo:
+
+- **Pastas**: reúna arquivos e atalhos em um widget de pasta (arraste-os para dentro). Enquanto
+  estiverem dentro, somem da área de trabalho, e voltam ao removê-los da pasta ou ao fechar o
+  EX-Calibur.
+- **Ajustes de papel de parede**: miniaturas dos seus fundos, adicione ou remova, escolha o atual
+  e ajuste velocidade, opacidade e transição com sliders.
+- **Multimídia**: anterior / reproduzir-pausar / próximo, barra de progresso e volume do que
+  estiver tocando.
+- **Relógio**.
+- **Desempenho**: barras de CPU, RAM e GPU; expanda para ver um gráfico de histórico e os
+  processos que mais consomem.
+
+Mova-os para onde quiser, redimensione as pastas pelos cantos ou solte-os perto de uma borda da
+tela para **acoplá-los** em uma barra de vidro que amplia o widget sob o cursor. As posições são
+salvas e restauradas ao iniciar.
+
 ### Bandeja do sistema
 
 O EX-Calibur fica na bandeja. Clique com o botão direito no ícone para abrir as **Configurações**
@@ -59,8 +79,16 @@ ou **Sair** do app por completo.
    administrador.
 3. Abra o EX-Calibur e use o ícone da bandeja para acessar as **Configurações**.
 
-Para removê-lo, execute `EX-Calibur.exe --stop` (para a animação e esquece o papel de parede) e
-depois desinstale pelo Windows.
+## Fechar e desinstalar
+
+- **Fechar por completo**: abra os ícones ocultos da barra do Windows (o botão **˄** ao lado do
+  relógio), clique com o botão direito no ícone do EX-Calibur e escolha **Sair**. Isso fecha todo
+  o app e devolve à área de trabalho os ícones que estavam ocultos dentro das pastas.
+- **Desinstalar**: **Configurações do Windows → Aplicativos → Aplicativos instalados →
+  EX-Calibur → Desinstalar**. Também remove a entrada do menu de contexto e a inicialização
+  automática.
+- Opcional: execute antes `EX-Calibur.exe --stop` para parar a animação e esquecer o papel de
+  parede.
 
 ## Uso
 

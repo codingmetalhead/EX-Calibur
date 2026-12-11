@@ -47,6 +47,24 @@ A search box to open anything quickly.
   `Del` key.
 - Closes itself when you click away or press `Esc`.
 
+### Desktop widgets
+
+Small glass widgets that live on your desktop. Click the **+** square to choose a type:
+
+- **Folders**: collect files and shortcuts in a folder widget (drag them in). While they are
+  inside, they disappear from the desktop, and they come back when you remove them from the folder
+  or close EX-Calibur.
+- **Wallpaper settings**: thumbnails of your wallpapers, add or remove them, pick the current one
+  and adjust speed, opacity and transition with sliders.
+- **Media**: previous / play-pause / next, a seek bar and volume for whatever is playing.
+- **Clock**.
+- **Performance**: CPU, RAM and GPU bars; expand it for a history graph and the processes that
+  use the most resources.
+
+Move them anywhere, resize the folder widgets from their corners, or drop them near a screen edge
+to **dock** them into a glass bar that magnifies the widget under the cursor. Positions are saved
+and restored on the next start.
+
 ### System tray
 
 EX-Calibur lives in the tray. Right click the icon to open **Settings** or to **Exit** the app
@@ -59,8 +77,14 @@ completely.
    permissions.
 3. Launch EX-Calibur and use the tray icon to open **Settings**.
 
-To remove it, run `EX-Calibur.exe --stop` (stops the animation and forgets the wallpaper) and then
-uninstall it from Windows.
+## Close and uninstall
+
+- **Close it completely**: open the hidden icons of the Windows taskbar (the **˄** button next to
+  the clock), right click the EX-Calibur icon and choose **Exit**. This closes the whole app and
+  gives back any desktop icons that were hidden inside folder widgets.
+- **Uninstall**: Windows **Settings → Apps → Installed apps → EX-Calibur → Uninstall**. It also
+  removes the context menu entry and the autostart.
+- Optional: run `EX-Calibur.exe --stop` first to stop the animation and forget the wallpaper.
 
 ## Usage
 
