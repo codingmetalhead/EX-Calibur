@@ -116,6 +116,7 @@ enum Action {
     Close,
     ToggleBin,
     ToggleHover,
+    ToggleStartup,
     ToggleBar,
     ToggleApps,
     ToggleHoverAnim,
@@ -568,7 +569,7 @@ fn draw_content(s: &Surface, reg: &mut Vec<Region>, t: &Theme, cur: usize) {
 fn tab_general(s: &Surface, reg: &mut Vec<Region>, t: &Theme) {
     let x = 180;
     let right = W - 20;
-    card(s, x, 62, right - x, 170, "Escritorio");
+    card(s, x, 62, right - x, 214, "Escritorio");
     row_toggle(
         s,
         reg,
@@ -589,14 +590,24 @@ fn tab_general(s: &Surface, reg: &mut Vec<Region>, t: &Theme) {
         t.general.hover_open,
         Action::ToggleHover,
     );
+    row_toggle(
+        s,
+        reg,
+        x + 18,
+        right - 18,
+        208,
+        "Iniciar EX-Calibur con Windows",
+        crate::reg::autostart_enabled(),
+        Action::ToggleStartup,
+    );
     label(
         s,
         x + 18,
-        206,
+        250,
         "Al activar la barra propia se oculta la de Windows.",
         12,
     );
-    label(s, x, 262, "Los cambios se guardan al instante.", 12);
+    label(s, x, 306, "Los cambios se guardan al instante.", 12);
 }
 
 // -------------------------------------------------------------------- Barra
@@ -1169,6 +1180,9 @@ unsafe fn act(hwnd: HWND, a: Action) {
             theme::update(|t| t.general.hover_open = !t.general.hover_open);
             theme::apply_general();
             theme::save();
+        }
+        Action::ToggleStartup => {
+            crate::reg::set_autostart(!crate::reg::autostart_enabled());
         }
         Action::ToggleBar => {
             theme::update(|t| t.taskbar.enabled = !t.taskbar.enabled);

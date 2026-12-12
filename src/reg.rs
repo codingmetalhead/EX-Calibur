@@ -125,9 +125,48 @@ pub fn register(exe: &Path, icon: &Path) {
             }
         }
         register_widgets(&exe_s, &icon_s);
-        if let Some(h) = create_key(RUN_KEY) {
-            set_str(h, APP_NAME, &format!("\"{exe_s}\""));
-            let _ = RegCloseKey(h);
+    }
+    set_autostart(true);
+}
+
+/// Argumento con el que Windows lanza la app al iniciar sesion.
+pub const STARTUP_ARG: &str = "--startup";
+
+/// ¿Esta EX-Calibur en el arranque de Windows (HKCU\...\Run)?
+pub fn autostart_enabled() -> bool {
+    unsafe {
+        let p = wide(RUN_KEY);
+        let mut h = HKEY::default();
+        if RegOpenKeyExW(HKEY_CURRENT_USER, PCWSTR(p.as_ptr()), 0, KEY_READ, &mut h)
+            != ERROR_SUCCESS
+        {
+            return false;
+        }
+        let n = wide(APP_NAME);
+        let rc = RegQueryValueExW(h, PCWSTR(n.as_ptr()), None, None, None, None);
+        let _ = RegCloseKey(h);
+        rc == ERROR_SUCCESS
+    }
+}
+
+/// Activa o desactiva el inicio con Windows. Aparece en
+/// Configuracion > Aplicaciones > Inicio (la lista lee esta misma clave).
+pub fn set_autostart(on: bool) {
+    unsafe {
+        if on {
+            let Ok(exe) = std::env::current_exe() else {
+                return;
+            };
+            if let Some(h) = create_key(RUN_KEY) {
+                set_str(
+                    h,
+                    APP_NAME,
+                    &format!("\"{}\" {STARTUP_ARG}", exe.to_string_lossy()),
+                );
+                let _ = RegCloseKey(h);
+            }
+        } else {
+            delete_run_value(APP_NAME);
         }
     }
 }

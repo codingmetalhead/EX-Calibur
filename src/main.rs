@@ -44,19 +44,36 @@ fn main() {
         // Reproducir un video nuevo: set() detiene la instancia anterior y
         // luego toma el mutex.
         Some(path) if !path.starts_with("--") => set(Path::new(path)),
-        // Arranque normal: solo una instancia.
+        // Arranque normal (o `--startup`, lanzado por Windows al iniciar sesion):
+        // solo una instancia. Siempre queda viva, haya o no un video guardado:
+        // barra, widgets, lanzador y bandeja funcionan sin wallpaper.
         _ => {
             let Some(_instance) = (unsafe { single_instance(Duration::ZERO) }) else {
                 return;
             };
-            reg::fix_old_widget_menu();
-            if let Some(p) = config::read() {
-                if p.exists() {
-                    play(&p);
-                }
+            // Al iniciar sesion el escritorio puede tardar en estar listo.
+            if args.first().map(|s| s.as_str()) == Some(reg::STARTUP_ARG) {
+                wait_for_shell(Duration::from_secs(60));
             }
+            reg::fix_old_widget_menu();
+            let saved = config::read().filter(|p| p.exists());
+            play(saved.as_deref());
         }
     }
+}
+
+/// Espera (hasta `max`) a que el shell de Windows (Progman / WorkerW) exista.
+fn wait_for_shell(max: Duration) {
+    let t = Instant::now();
+    while t.elapsed() < max {
+        if unsafe { win::find_workerw() }.is_some() {
+            // margen para que el explorador termine de pintar el escritorio
+            std::thread::sleep(Duration::from_secs(2));
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    config::log("el escritorio no estuvo listo a tiempo (sigo igualmente)");
 }
 
 /// Crea el mutex global; None si ya hay otra instancia corriendo.
@@ -128,7 +145,7 @@ fn set(path: &Path) {
     };
     reg::fix_old_widget_menu();
     config::write(path);
-    play(path);
+    play(Some(path));
 }
 
 /// Mete el proceso hijo en un Job que Windows destruye al cerrarse el ultimo
@@ -186,7 +203,7 @@ const MPV_FLAGS: &[&str] = &[
     "--input-ipc-server=\\\\.\\pipe\\excalibur-mpv", // ajustes en vivo (velocidad, brillo, carrusel)
 ];
 
-fn play(path: &Path) {
+fn play(path: Option<&Path>) {
     unsafe {
         let _ = windows::Win32::System::Com::CoInitializeEx(
             None,
@@ -214,12 +231,7 @@ fn play(path: &Path) {
     let wid = parent.0 as usize;
     let mut child: Option<Child> = None;
     let mut _job: Option<Owned<HANDLE>> = None;
-    if !mpv.exists() {
-        config::log(&format!(
-            "falta mpv.exe en {} (sigo sin video)",
-            mpv.display()
-        ));
-    } else {
+    if let Some(path) = path.filter(|_| mpv.exists()) {
         config::log(&format!(
             "reproduciendo {} (wid=0x{wid:X})",
             path.display()
@@ -248,6 +260,13 @@ fn play(path: &Path) {
             }
             Err(e) => config::log(&format!("no pude lanzar mpv: {e}")),
         }
+    } else if path.is_none() {
+        config::log("sin wallpaper guardado (sigo con barra y widgets)");
+    } else {
+        config::log(&format!(
+            "falta mpv.exe en {} (sigo sin video)",
+            mpv.display()
+        ));
     }
     wallpaper::start(); // aplica velocidad / brillo y arranca el carrusel
     theme::init(); // antes de los widgets: se dibujan ya con tus colores
