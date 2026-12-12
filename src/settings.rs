@@ -56,6 +56,25 @@ pub fn set_hide_recycle_bin(v: bool) {
     save_key("hide_recycle_bin", v);
 }
 
+/// Buscar actualizaciones automaticamente (al arrancar y cada 12 h).
+pub fn auto_update() -> bool {
+    get_bool("auto_update", true)
+}
+
+pub fn set_auto_update(v: bool) {
+    save_key("auto_update", v);
+}
+
+/// Pide (desde cualquier hilo) que la ventana de Ajustes se redibuje.
+pub fn refresh() {
+    let h = HWND(WINDOW.load(Ordering::Relaxed) as *mut _);
+    if !h.0.is_null() {
+        unsafe {
+            let _ = PostMessageW(h, WM_REFRESH, WPARAM(0), LPARAM(0));
+        }
+    }
+}
+
 static HOVER: AtomicBool = AtomicBool::new(true);
 static HOVER_INIT: Once = Once::new();
 
@@ -77,6 +96,8 @@ pub fn set_hover_open(v: bool) {
 const W: i32 = 900;
 const H: i32 = 640;
 const CLASS: &str = "ExCaliburSettingsCfg";
+/// Redibujar (lo publica `refresh()` desde otros hilos, p. ej. el updater).
+const WM_REFRESH: u32 = WM_APP + 10;
 
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
 /// Hay un dialogo de archivo abierto: no cerrar por perder el foco.
@@ -117,6 +138,9 @@ enum Action {
     ToggleBin,
     ToggleHover,
     ToggleStartup,
+    ToggleAutoUpdate,
+    UpdateCheck,
+    UpdateInstall,
     ToggleBar,
     ToggleApps,
     ToggleHoverAnim,
@@ -607,7 +631,66 @@ fn tab_general(s: &Surface, reg: &mut Vec<Region>, t: &Theme) {
         "Al activar la barra propia se oculta la de Windows.",
         12,
     );
-    label(s, x, 306, "Los cambios se guardan al instante.", 12);
+    update_card(s, reg, x, right, 296);
+    label(s, x, 520, "Los cambios se guardan al instante.", 12);
+}
+
+/// Version instalada, estado de la busqueda y boton de actualizar.
+fn update_card(s: &Surface, reg: &mut Vec<Region>, x: i32, right: i32, y: i32) {
+    use crate::updater::{self, State};
+    card(s, x, y, right - x, 190, "Actualizaciones");
+    label(
+        s,
+        x + 18,
+        y + 54,
+        &format!("Versión instalada: {}", updater::VERSION),
+        13,
+    );
+    let (msg, btn, action) = match updater::state() {
+        State::Idle => (
+            "Aún no se ha comprobado.".to_string(),
+            "Buscar actualizaciones",
+            Action::UpdateCheck,
+        ),
+        State::Checking => ("Buscando…".to_string(), "Buscando…", Action::None),
+        State::UpToDate => (
+            "Tienes la última versión.".to_string(),
+            "Buscar actualizaciones",
+            Action::UpdateCheck,
+        ),
+        State::Available(r) => (
+            format!("Hay una versión nueva: {}", r.version),
+            "Actualizar ahora",
+            Action::UpdateInstall,
+        ),
+        State::Downloading => (
+            format!("Descargando… {}%", updater::progress()),
+            "Descargando…",
+            Action::None,
+        ),
+        State::Installing => (
+            "Instalando: EX-Calibur se reiniciará solo…".to_string(),
+            "Instalando…",
+            Action::None,
+        ),
+        State::Error(e) => (
+            format!("No se pudo actualizar: {e}"),
+            "Reintentar",
+            Action::UpdateCheck,
+        ),
+    };
+    label(s, x + 18, y + 80, &msg, 12);
+    button(s, reg, x + 18, y + 100, 210, 34, btn, action);
+    row_toggle(
+        s,
+        reg,
+        x + 18,
+        right - 18,
+        y + 160,
+        "Buscar actualizaciones automáticamente",
+        auto_update(),
+        Action::ToggleAutoUpdate,
+    );
 }
 
 // -------------------------------------------------------------------- Barra
@@ -1184,6 +1267,11 @@ unsafe fn act(hwnd: HWND, a: Action) {
         Action::ToggleStartup => {
             crate::reg::set_autostart(!crate::reg::autostart_enabled());
         }
+        Action::ToggleAutoUpdate => {
+            set_auto_update(!auto_update());
+        }
+        Action::UpdateCheck => crate::updater::check(true),
+        Action::UpdateInstall => crate::updater::install(),
         Action::ToggleBar => {
             theme::update(|t| t.taskbar.enabled = !t.taskbar.enabled);
             theme::save();
@@ -1526,6 +1614,10 @@ pub unsafe fn open() {
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
         WM_ERASEBKGND => LRESULT(1),
+        WM_REFRESH => {
+            redraw();
+            LRESULT(0)
+        }
         WM_PAINT => {
             let mut ps = PAINTSTRUCT::default();
             let _ = BeginPaint(hwnd, &mut ps);

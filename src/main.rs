@@ -16,6 +16,7 @@ mod trashcan;
 mod settings;
 mod wallpaper;
 mod monitors;
+mod updater;
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
@@ -272,6 +273,7 @@ fn play(path: Option<&Path>) {
     theme::init(); // antes de los widgets: se dibujan ya con tus colores
     widgets::init(); // restaura las carpetas guardadas
     unsafe { tray::init(control) };
+    updater::start_background(); // avisa si hay una version nueva en GitHub
     unsafe { launcher::init(control) }; // atajo global del lanzador
     theme::apply_general(); // papelera / hover segun el tema
     unsafe { taskbar::apply() };
